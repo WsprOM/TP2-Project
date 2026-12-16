@@ -1,0 +1,203 @@
+{
+  "best_model": "Random Forest",
+  "results": [
+    {
+      "Model": "Logistic Regression",
+      "Accuracy": 0.542,
+      "Precision": 0.408,
+      "Recall": 0.147,
+      "F1": 0.216
+    },
+    {
+      "Model": "Random Forest",
+      "Accuracy": 0.551,
+      "Precision": 0.484,
+      "Recall": 0.684,
+      "F1": 0.567
+    },
+    {
+      "Model": "Rule-based alarm (no ML)",
+      "Accuracy": 0.569,
+      "Precision": 0.497,
+      "Recall": 0.394,
+      "F1": 0.44
+    }
+  ],
+  "confusion": {
+    "caught": 34813,
+    "missed": 16060,
+    "false_alarms": 37174,
+    "correct_normal": 30535
+  },
+  "importance": {
+    "P-MON-CKP shaking": 0.2139,
+    "P-TPT shaking": 0.1932,
+    "P-MON-CKP drift": 0.1352,
+    "P-MON-CKP change": 0.0912,
+    "T-TPT shaking": 0.0803,
+    "P-TPT drift": 0.0715,
+    "T-TPT drift": 0.0703,
+    "P-PDG shaking": 0.038,
+    "P-PDG drift": 0.0319,
+    "P-TPT change": 0.0264,
+    "P-PDG change": 0.0254,
+    "T-TPT change": 0.0227
+  },
+  "early_warning": {
+    "recordings": 34,
+    "caught": 18,
+    "while_developing": 0.5294117647058824,
+    "median_warning_minutes": 79.0
+  },
+  "per_type": [
+    {
+      "type": "Abrupt increase of water (BSW)",
+      "recordings": 1,
+      "early_warning": 1.0,
+      "median_warning_minutes": 142.0
+    },
+    {
+      "type": "Hydrate in production line",
+      "recordings": 4,
+      "early_warning": 0.5,
+      "median_warning_minutes": 929.0
+    },
+    {
+      "type": "Hydrate in service line",
+      "recordings": 14,
+      "early_warning": 0.14285714285714285,
+      "median_warning_minutes": 93.0
+    },
+    {
+      "type": "Quick restriction in choke valve",
+      "recordings": 3,
+      "early_warning": 0.3333333333333333,
+      "median_warning_minutes": 6.0
+    },
+    {
+      "type": "Rapid productivity loss",
+      "recordings": 4,
+      "early_warning": 1.0,
+      "median_warning_minutes": 34.0
+    },
+    {
+      "type": "Safety valve closed by itself (DHSV)",
+      "recordings": 3,
+      "early_warning": 1.0,
+      "median_warning_minutes": 65.0
+    },
+    {
+      "type": "Scaling in choke valve",
+      "recordings": 5,
+      "early_warning": 1.0,
+      "median_warning_minutes": 604.0
+    }
+  ],
+  "false_alarms_per_day": 10.748310398176045,
+  "normal_hours_tested": 614.05,
+  "baseline": {
+    "pressure_limit_bar": 0.5,
+    "temperature_limit_c": 0.5,
+    "early_warning": 0.2647058823529412,
+    "median_warning_minutes": 53.0,
+    "false_alarms_per_day": 1.9151534891295499
+  },
+  "tradeoff": [
+    {
+      "Alarm level": "30%",
+      "Recall": 0.8559,
+      "Precision": 0.4625,
+      "Early warning": 0.5882,
+      "False alarms / day": 9.8494
+    },
+    {
+      "Alarm level": "40%",
+      "Recall": 0.7726,
+      "Precision": 0.4701,
+      "Early warning": 0.5882,
+      "False alarms / day": 12.8198
+    },
+    {
+      "Alarm level": "50%",
+      "Recall": 0.6843,
+      "Precision": 0.4836,
+      "Early warning": 0.5294,
+      "False alarms / day": 10.7483
+    },
+    {
+      "Alarm level": "60%",
+      "Recall": 0.343,
+      "Precision": 0.4149,
+      "Early warning": 0.4118,
+      "False alarms / day": 6.0581
+    },
+    {
+      "Alarm level": "70%",
+      "Recall": 0.1473,
+      "Precision": 0.396,
+      "Early warning": 0.2353,
+      "False alarms / day": 3.5567
+    }
+  ],
+  "fair": {
+    "new_wells": {
+      "early": 18,
+      "early_of": 34,
+      "false_per_day": 10.748310398176045,
+      "normal_time_on": 0.29674565046277446,
+      "f1": 0.5667100765098486,
+      "auc": 0.547663703941734
+    },
+    "new_wells_rule": {
+      "early": 9,
+      "early_of": 34,
+      "false_per_day": 1.9151534891295496,
+      "normal_time_on": 0.009825475667019514,
+      "f1": 0.43960986955424636
+    },
+    "known_wells": {
+      "early": 22,
+      "early_of": 37,
+      "false_per_day": 0.14068682526500903,
+      "normal_time_on": 0.0010746910263299302,
+      "f1": 0.833911611632215,
+      "auc": 0.910088407549386
+    },
+    "known_wells_rule": {
+      "early": 17,
+      "early_of": 37,
+      "false_per_day": 0.5627473010600361,
+      "normal_time_on": 0.0031752234868838844,
+      "f1": 0.604097361746978
+    }
+  },
+  "cleaning": {
+    "Downhole pressure (bar)": 0.7221,
+    "Wellhead pressure (bar)": 0.0895,
+    "Wellhead temperature (\u00b0C)": 0.1004,
+    "Choke valve pressure (bar)": 0.0072
+  },
+  "data": {
+    "recordings": 1119,
+    "train_recordings": 874,
+    "test_recordings": 245,
+    "train_wells": 31,
+    "test_wells": 9,
+    "wells": 40,
+    "minutes": 480158,
+    "train_minutes": 361576,
+    "test_minutes": 118582,
+    "problem_counts": {
+      "0": 594,
+      "1": 4,
+      "2": 22,
+      "3": 32,
+      "4": 343,
+      "5": 11,
+      "6": 6,
+      "7": 36,
+      "8": 14,
+      "9": 57
+    }
+  }
+}

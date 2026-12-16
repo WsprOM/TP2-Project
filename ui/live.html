@@ -1,0 +1,399 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b1016; --card: #111922; --card2: #151f2a; --line: rgba(255,255,255,.07);
+    --text: #e8edf3; --muted: #8a99ab; --faint: #5b6b7d;
+    --cyan: #38bdf8; --amber: #f5a524; --green: #22c55e; --red: #ef4444; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; color: var(--text);
+    font-family: Inter, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { display: flex; flex-direction: column; gap: 14px; padding: 2px 2px 8px; animation: rise .6s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  /* header */
+  .top { display: flex; align-items: center; gap: 16px; }
+  .title h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .title p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .status { margin-left: auto; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px;
+    font-weight: 600; font-size: 13.5px; border: 1px solid; transition: all .45s ease; white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 0 currentColor; }
+  .status.alarm .dot { animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,.7); } 70% { box-shadow: 0 0 0 10px rgba(239,68,68,0); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }
+  .status.normal { color: var(--green); background: rgba(34,197,94,.08); border-color: rgba(34,197,94,.35); }
+  .status.watch { color: var(--amber); background: rgba(245,165,36,.08); border-color: rgba(245,165,36,.4); }
+  .status.alarm { color: var(--red); background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.5); }
+
+  .card { background: linear-gradient(180deg, var(--card2), var(--card)); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 10px 30px rgba(0,0,0,.25); }
+
+  /* controls */
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 12px 16px; }
+  .btn { border: 1px solid var(--line); background: #1a2532; color: var(--text); font: 600 13px Inter, sans-serif;
+    padding: 9px 16px; border-radius: 10px; cursor: pointer; white-space: nowrap; transition: all .2s ease; display: flex; align-items: center; gap: 8px; }
+  .btn:hover { background: #223041; transform: translateY(-1px); }
+  .btn.primary { background: linear-gradient(135deg, #f5a524, #f97316); color: #1a1205; border: none; min-width: 104px; justify-content: center;
+    box-shadow: 0 6px 18px rgba(245,165,36,.25); }
+  .btn.primary:hover { box-shadow: 0 8px 24px rgba(245,165,36,.4); }
+  .speeds { display: flex; background: #0e151d; border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .speeds button { border: 0; background: none; color: var(--muted); font: 600 12px Inter, sans-serif; padding: 6px 10px; border-radius: 7px; cursor: pointer; transition: all .2s; }
+  .speeds button.on { background: #223041; color: var(--text); }
+  .speedlbl { color: var(--faint); font-size: 11.5px; }
+  .scrub { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
+  .scrubinfo { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+  input[type=range] { -webkit-appearance: none; width: 100%; height: 8px; border-radius: 99px; outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    border: 4px solid var(--amber); box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+
+  /* KPIs */
+  .kpis { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr; gap: 14px; }
+  .kpi { padding: 16px 18px; position: relative; overflow: hidden; }
+  .kpi .lbl { color: var(--muted); font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
+  .kpi .val { font-size: 34px; font-weight: 800; letter-spacing: -.03em; margin-top: 6px; font-variant-numeric: tabular-nums; transition: color .4s; }
+  .kpi .sub { color: var(--faint); font-size: 12px; margin-top: 2px; }
+  .ring { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+  .ring circle { fill: none; stroke-width: 7; }
+  .ring .bgc { stroke: #1d2834; }
+  .ring .fg { stroke-linecap: round; transition: stroke .4s; transform: rotate(-90deg); transform-origin: 50% 50%; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 6px 12px; border-radius: 999px; font-weight: 600; font-size: 15px; transition: all .4s; }
+
+  /* charts */
+  .row { display: grid; grid-template-columns: 2.2fr 1fr; gap: 14px; }
+  .chart { padding: 14px 16px 10px; }
+  .chead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+  .chead h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .chead .now { font: 600 15px "JetBrains Mono", Consolas, monospace; color: var(--text); }
+  .chead .now small { color: var(--muted); font: 500 11px Inter, sans-serif; margin-left: 4px; }
+  canvas { width: 100%; display: block; }
+  .legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  /* alarm log */
+  .log { padding: 14px 16px; display: flex; flex-direction: column; }
+  .log h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; }
+  .log h3 span { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .events { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 8px; max-height: 232px; padding-right: 4px; }
+  .ev { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: #0f161e; border: 1px solid var(--line);
+    animation: slidein .45s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes slidein { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+  .ev .ico { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; flex: none; }
+  .ev.on .ico { background: rgba(239,68,68,.15); color: var(--red); }
+  .ev.off .ico { background: rgba(34,197,94,.12); color: var(--green); }
+  .ev b { font-size: 13px; font-weight: 600; display: block; }
+  .ev small { color: var(--muted); font-size: 11.5px; }
+  .empty { color: var(--faint); font-size: 13px; text-align: center; margin: auto; padding: 30px 0; }
+  .events::-webkit-scrollbar { width: 6px; } .events::-webkit-scrollbar-thumb { background: #243242; border-radius: 9px; }
+  .ev.rule .ico { background: rgba(56,189,248,.14); color: var(--cyan); }
+  .ev .tagml, .ev .tagrule { font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 99px; margin-left: 6px; vertical-align: 1px; }
+  .ev .tagml { background: rgba(239,68,68,.15); color: var(--red); }
+  .ev .tagrule { background: rgba(56,189,248,.14); color: var(--cyan); }
+  .lanes { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .lanes .lh { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .lanes .lh b { color: var(--text); font-weight: 600; }
+
+  kbd { font: 600 10.5px Inter; background: #1a2532; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="title">
+      <h1>Live monitoring</h1>
+      <p id="subtitle"></p>
+    </div>
+    <div id="status" class="status normal"><span class="dot"></span><span id="statusText">Normal</span></div>
+  </div>
+
+  <div class="card controls">
+    <button id="play" class="btn primary"></button>
+    <button id="restart" class="btn" title="Back to the start"></button>
+    <button id="jump" class="btn" title="Go to 20 minutes before the problem starts"></button>
+    <div>
+      <div class="speedlbl">Speed (minutes per second)</div>
+      <div class="speeds" id="speeds"></div>
+    </div>
+    <div class="scrub">
+      <div class="scrubinfo"><span id="clock">--</span><span><kbd>Space</kbd> play / pause</span></div>
+      <input id="range" type="range" min="0" step="0.01">
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="card kpi"><div class="lbl">Time</div><div class="val" id="kTime">--:--</div><div class="sub" id="kDate"></div></div>
+    <div class="card kpi"><div class="lbl">Risk of a problem</div><div class="val" id="kRisk">0%</div><div class="sub">alarm if above 50% for 20 min</div></div>
+    <div class="card kpi"><div class="lbl">Well health</div><div class="val" id="kHealth">100</div><div class="sub">out of 100</div>
+      <svg class="ring" width="74" height="74" viewBox="0 0 74 74"><circle class="bgc" cx="37" cy="37" r="30"/><circle id="ring" class="fg" cx="37" cy="37" r="30"/></svg></div>
+    <div class="card kpi" id="stageCard"><div class="lbl">What really happened</div><div id="kStage" class="chip">Normal</div><div class="sub" style="margin-top:8px">marked by experts, hidden from the model</div></div>
+  </div>
+
+  <div class="row">
+    <div class="card chart" id="riskCard">
+      <div class="chead"><h3>How worried is the model?</h3><div class="now" id="riskNow">0%</div></div>
+      <canvas id="cRisk" style="height:230px"></canvas>
+      <div class="legend"><span><i style="background:rgba(245,165,36,.35)"></i>Problem starting</span><span><i style="background:rgba(239,68,68,.35)"></i>Full problem</span><span><i style="background:none;border-top:2px dashed #ef4444;height:0;border-radius:0"></i>Alarm line (50%)</span></div>
+      <div class="lanes" id="lanesBox">
+        <div class="lh"><span><b>Who noticed first?</b></span><span id="leadInfo"></span></div>
+        <canvas id="cLanes" style="height:78px"></canvas>
+      </div>
+    </div>
+    <div class="card log" id="logCard">
+      <h3>Alarms <span id="logCount">0 events</span></h3>
+      <div class="events" id="events"><div class="empty">No alarms yet</div></div>
+    </div>
+  </div>
+
+  <div class="grid4" id="sensors"></div>
+</div>
+
+<script>
+const D = __DATA__;
+const N = D.risk.length, THR = D.threshold;
+const C = { cyan: '#38bdf8', amber: '#f5a524', green: '#22c55e', red: '#ef4444', violet: '#a78bfa', pink: '#f472b6' };
+const SENSOR_COLORS = [C.cyan, C.violet, C.amber, C.pink];
+const $ = id => document.getElementById(id);
+// line icons (Lucide style)
+const svg = (d, w = 16) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICON = {
+  play: svg('<polygon points="7 4 20 12 7 20 7 4" fill="currentColor"/>'),
+  pause: svg('<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/>'),
+  restart: svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 9 9 9"/>'),
+  jump: svg('<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>'),
+  alarm: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>', 15),
+  ok: svg('<path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><polyline points="22 4 12 14 9 11"/>', 15),
+};
+$('restart').innerHTML = ICON.restart + 'Restart';
+$('jump').innerHTML = ICON.jump + 'Skip to problem';
+const times = D.times.map(t => new Date(t));
+const hhmm = d => d.toTimeString().slice(0, 5);
+const stageInfo = [
+  { name: 'All normal', color: C.green }, { name: 'Problem starting', color: C.amber }, { name: 'Full problem', color: C.red }];
+
+$('subtitle').textContent = D.subtitle;
+
+// ---------- playback state
+let pos = D.start, playing = false, speed = 10, last = null, dirty = true;
+const range = $('range'); range.max = N - 1;
+[1, 5, 10, 30, 60].forEach(s => {
+  const b = document.createElement('button'); b.textContent = s + '×'; if (s === speed) b.className = 'on';
+  b.onclick = () => { speed = s; [...$('speeds').children].forEach(x => x.className = ''); b.className = 'on'; };
+  $('speeds').appendChild(b);
+});
+const setPlaying = p => { playing = p && pos < N - 1; $('play').innerHTML = playing ? ICON.pause + 'Pause' : ICON.play + 'Play'; last = null; };
+setPlaying(false);
+$('play').onclick = () => { if (pos >= N - 1) pos = D.start; setPlaying(!playing); dirty = true; };
+$('restart').onclick = () => { pos = D.start; setPlaying(false); dirty = true; };
+const firstEvent = D.stage.findIndex(s => s > 0);
+$('jump').disabled = firstEvent < 0; if (firstEvent < 0) $('jump').style.opacity = .4;
+$('jump').onclick = () => { if (firstEvent >= 0) { pos = Math.max(0, firstEvent - 20); dirty = true; } };
+range.oninput = () => { pos = +range.value; dirty = true; };
+document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); $('play').click(); } });
+
+// scrubber track coloured by expert stage
+const segs = []; let s0 = 0;
+for (let i = 1; i <= N; i++) if (i === N || D.stage[i] !== D.stage[s0]) { segs.push({ a: s0, b: i - 1, st: D.stage[s0] }); s0 = i; }
+range.style.background = 'linear-gradient(90deg,' + segs.map(g => {
+  const c = g.st === 2 ? '#7f1d1d' : g.st === 1 ? '#7c4a0a' : '#1f3a2a';
+  return `${c} ${g.a / (N - 1) * 100}%, ${c} ${(g.b + 1) / (N - 1) * 100}%`; }).join(',') + ')';
+
+// alarm events (raised / cleared) for the model and for the classic rule
+const events = [];
+for (const [src, arr] of [['ml', D.alarm], ['rule', D.rule]])
+  for (let i = 0; i < N; i++) {
+    const prev = i > 0 && arr[i - 1];
+    if (arr[i] && !prev) events.push({ i, on: true, src });
+    if (!arr[i] && prev) events.push({ i, on: false, src });
+  }
+events.sort((a, b) => a.i - b.i || (a.src === 'ml' ? -1 : 1));
+const firstOn = arr => arr.findIndex(Boolean);
+const mlOn = firstOn(D.alarm), ruleOn = firstOn(D.rule);
+const devI = D.stage.indexOf(1), fullI = D.stage.indexOf(2);
+
+// ---------- canvas line chart
+function makeChart(canvas, values, color, opts = {}) {
+  const ctx = canvas.getContext('2d');
+  const finite = values.filter(v => v !== null);
+  let lo = opts.lo ?? Math.min(...finite), hi = opts.hi ?? Math.max(...finite);
+  if (!finite.length) { lo = 0; hi = 1; }
+  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  const padY = opts.fixed ? 0 : (hi - lo) * 0.12; lo -= padY; hi += padY;
+  let W = 0, H = 0;
+  const resize = () => {
+    const dpr = window.devicePixelRatio || 1; W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); dirty = true;
+  };
+  new ResizeObserver(resize).observe(canvas); resize();
+  const L = 44, R = 12, T = 8, B = 22;
+  const X = i => L + i / Math.max(1, N - 1) * (W - L - R);
+  const Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const fmt = opts.fmt || (v => Math.abs(hi - lo) < 5 ? v.toFixed(2) : v.toFixed(Math.abs(hi) >= 100 ? 0 : 1));
+  const valueAt = p => { const i = Math.floor(p), f = p - i, a = values[i], b = values[Math.min(N - 1, i + 1)];
+    return a === null ? null : (b === null ? a : a + (b - a) * f); };
+
+  function draw(p) {
+    ctx.clearRect(0, 0, W, H);
+    // stage shading up to the current position
+    for (const g of segs) if (g.st > 0 && g.a <= p) {
+      ctx.fillStyle = g.st === 2 ? 'rgba(239,68,68,.13)' : 'rgba(245,165,36,.12)';
+      ctx.fillRect(X(g.a), T, X(Math.min(g.b + 1, p)) - X(g.a), H - T - B);
+    }
+    // grid + y labels
+    ctx.font = '500 10.5px Inter, Segoe UI, sans-serif'; ctx.textBaseline = 'middle';
+    for (let k = 0; k <= 4; k++) {
+      const v = lo + (hi - lo) * k / 4, y = Y(v);
+      ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
+      ctx.fillStyle = '#5b6b7d'; ctx.textAlign = 'right'; ctx.fillText(fmt(v), L - 8, y);
+    }
+    // x labels (time)
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (let k = 0; k <= 5; k++) { const i = Math.round((N - 1) * k / 5); ctx.fillText(hhmm(times[i]), Math.min(Math.max(X(i), L + 14), W - R - 14), H - 5); }
+    // threshold
+    if (opts.threshold !== undefined) {
+      ctx.setLineDash([5, 5]); ctx.strokeStyle = 'rgba(239,68,68,.8)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(L, Y(opts.threshold)); ctx.lineTo(W - R, Y(opts.threshold)); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // line + gradient fill, broken at missing values
+    const iEnd = Math.floor(p), grad = ctx.createLinearGradient(0, T, 0, H - B);
+    grad.addColorStop(0, color + '55'); grad.addColorStop(1, color + '00');
+    let run = [];
+    const flush = () => {
+      if (run.length > 1) {
+        ctx.beginPath(); run.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.lineTo(run.at(-1)[0], H - B); ctx.lineTo(run[0][0], H - B); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+        ctx.beginPath(); run.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+      }
+      run = [];
+    };
+    for (let i = 0; i <= iEnd; i++) { const v = values[i]; if (v === null) flush(); else run.push([X(i), Y(v)]); }
+    const vNow = valueAt(p);
+    if (vNow !== null && p > iEnd) run.push([X(p), Y(vNow)]);
+    flush();
+    // glowing head
+    if (vNow !== null) {
+      const x = X(p), y = Y(vNow);
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fillStyle = color + '33'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+    }
+    // cursor
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(p), T); ctx.lineTo(X(p), H - B); ctx.stroke();
+    return vNow;
+  }
+  return { draw };
+}
+
+const riskChart = makeChart($('cRisk'), D.risk, C.amber, { lo: 0, hi: 1, fixed: true, threshold: THR, fmt: v => Math.round(v * 100) + '%' });
+
+// ---------- alarm lanes: expert label, ML alarm, classic rule (drawn up to the current minute)
+const lanes = (() => {
+  const canvas = $('cLanes'), ctx = canvas.getContext('2d'); let W = 0, H = 0;
+  const resize = () => { const dpr = window.devicePixelRatio || 1; W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); dirty = true; };
+  new ResizeObserver(resize).observe(canvas); resize();
+  const L = 44, Rm = 12, X = i => L + i / Math.max(1, N - 1) * (W - L - Rm);
+  const rows = [
+    { name: 'Real', color: i => D.stage[i] === 2 ? 'rgba(239,68,68,.75)' : D.stage[i] === 1 ? 'rgba(245,165,36,.8)' : null },
+    { name: 'Model', color: i => D.alarm[i] ? C.red : null },
+    { name: 'Simple', color: i => D.rule[i] ? C.cyan : null },
+  ];
+  function draw(p) {
+    ctx.clearRect(0, 0, W, H);
+    const h = 16, gap = 9;
+    ctx.font = '600 10.5px Inter, Segoe UI, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+    rows.forEach((r, k) => {
+      const y = 2 + k * (h + gap);
+      ctx.fillStyle = '#8a99ab'; ctx.fillText(r.name, L - 8, y + h / 2);
+      ctx.fillStyle = '#0e151d'; ctx.beginPath(); ctx.roundRect(L, y, W - L - Rm, h, 5); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.04)'; ctx.fillRect(L, y, X(p) - L, h);
+      let a = null;
+      for (let i = 0; i <= Math.floor(p) + 1; i++) {
+        const c = i <= Math.floor(p) ? r.color(i) : null;
+        if (a === null && c) a = { i, c };
+        else if (a && c !== a.c) { ctx.fillStyle = a.c; ctx.beginPath(); ctx.roundRect(X(a.i), y + 2, Math.max(2, X(Math.min(i, p)) - X(a.i)), h - 4, 3); ctx.fill(); a = c ? { i, c } : null; }
+      }
+    });
+    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(p), 0); ctx.lineTo(X(p), H); ctx.stroke();
+  }
+  return { draw };
+})();
+
+function leadText(i) {
+  const ml = mlOn >= 0 && mlOn <= i, rule = ruleOn >= 0 && ruleOn <= i;
+  if (!ml && !rule) return '';
+  if (ml && rule) return mlOn < ruleOn ? `Our model went off <b>${ruleOn - mlOn} min before</b> the simple alarm`
+    : mlOn > ruleOn ? `The simple alarm went off <b>${mlOn - ruleOn} min before</b> our model` : 'Both went off at the same time';
+  return ml ? 'Only <b style="color:#ef4444">our model</b> has gone off' : 'Only <b style="color:#38bdf8">the simple alarm</b> has gone off';
+}
+
+const sensorCharts = D.sensors.map((s, k) => {
+  const el = document.createElement('div'); el.className = 'card chart';
+  const has = s.values.some(v => v !== null);
+  el.innerHTML = `<div class="chead"><h3>${s.name}</h3><div class="now" id="sv${k}">${has ? '' : '<small>this well has no such reading</small>'}</div></div>
+                  <canvas style="height:150px"></canvas>`;
+  el.style.animation = `rise .6s ${0.1 + k * 0.08}s ease both`;
+  $('sensors').appendChild(el);
+  return { chart: makeChart(el.querySelector('canvas'), s.values, SENSOR_COLORS[k]), unit: s.unit, has, out: el.querySelector('#sv' + k) };
+});
+
+// ---------- render
+const R = 2 * Math.PI * 30; $('ring').style.strokeDasharray = R;
+let shownEvents = -1;
+const riskColor = r => r > THR ? C.red : r > THR * 0.6 ? C.amber : C.green;
+
+function render() {
+  const i = Math.floor(pos), risk = riskChart.draw(pos) ?? 0;
+  range.value = pos;
+  const t = times[i];
+  $('kTime').textContent = hhmm(t);
+  $('kDate').textContent = t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  $('clock').textContent = `Minute ${i} of ${N - 1}`;
+  $('kRisk').textContent = Math.round(risk * 100) + '%'; $('kRisk').style.color = riskColor(risk);
+  $('riskNow').textContent = Math.round(risk * 100) + '%'; $('riskNow').style.color = riskColor(risk);
+  const health = Math.round(100 * (1 - risk)); $('kHealth').textContent = health;
+  $('ring').style.strokeDashoffset = R * (1 - health / 100); $('ring').style.stroke = riskColor(risk);
+  const st = stageInfo[D.stage[i]];
+  $('kStage').textContent = st.name; $('kStage').style.color = st.color;
+  $('kStage').style.background = st.color + '1f'; $('kStage').style.border = `1px solid ${st.color}55`;
+
+  const status = $('status');
+  if (D.alarm[i]) { status.className = 'status alarm'; $('statusText').textContent = 'Alarm! A problem may be starting'; }
+  else if (risk > THR) { status.className = 'status watch'; $('statusText').textContent = 'Keep an eye on it'; }
+  else { status.className = 'status normal'; $('statusText').textContent = 'All good'; }
+
+  lanes.draw(pos);
+  $('leadInfo').innerHTML = leadText(i);
+
+  sensorCharts.forEach(s => { const v = s.chart.draw(pos);
+    if (s.has) s.out.innerHTML = v === null ? '<small>no reading</small>' : `${v.toFixed(2)}<small>${s.unit}</small>`; });
+
+  const visible = events.filter(e => e.i <= i);
+  if (visible.length !== shownEvents) {
+    shownEvents = visible.length;
+    $('logCount').textContent = visible.length ? `${visible.length} so far` : '';
+    $('events').innerHTML = visible.length ? visible.slice().reverse().map(e => `
+      <div class="ev ${e.on ? (e.src === 'rule' ? 'rule' : 'on') : 'off'}"><div class="ico">${e.on ? ICON.alarm : ICON.ok}</div>
+      <div><b>${e.on ? 'Alarm on' : 'Alarm off'}<span class="${e.src === 'ml' ? 'tagml' : 'tagrule'}">${e.src === 'ml' ? 'OUR MODEL' : 'SIMPLE ALARM'}</span></b>
+      <small>${hhmm(times[e.i])} · minute ${e.i}${e.src === 'ml' ? ` · risk ${Math.round(D.risk[e.i] * 100)}%` : ''}</small></div></div>`).join('')
+      : '<div class="empty">No alarms yet</div>';
+  }
+}
+
+function loop(ts) {
+  if (playing) {
+    if (last !== null) { pos = Math.min(N - 1, pos + speed * (ts - last) / 1000); dirty = true; }
+    last = ts;
+    if (pos >= N - 1) setPlaying(false);
+  }
+  if (dirty) { render(); dirty = false; }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

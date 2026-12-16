@@ -1,0 +1,18 @@
+{
+  "P-PDG": {
+    "readings": 24956034,
+    "removed": 18021509
+  },
+  "P-TPT": {
+    "readings": 27490467,
+    "removed": 2460820
+  },
+  "T-TPT": {
+    "readings": 28415000,
+    "removed": 2853559
+  },
+  "P-MON-CKP": {
+    "readings": 25792399,
+    "removed": 186246
+  }
+}

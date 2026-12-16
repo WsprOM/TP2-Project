@@ -1,0 +1,11 @@
+# Rebuilt on each PC by setup.bat
+.venv/
+__pycache__/
+*.pyc
+
+# Local-only files
+launcher.log
+*.lnk
+*.rar
+.claude/
+.ipynb_checkpoints/
