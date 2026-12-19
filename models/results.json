@@ -171,6 +171,24 @@
       "f1": 0.604097361746978
     }
   },
+  "diagnosis": {
+    "known_wells": {
+      "recordings": 131,
+      "with_alarm": 113,
+      "first": 0.9203539823008849,
+      "top3": 0.9823008849557522,
+      "first_per_type": 0.7141768292682926,
+      "top3_per_type": 0.9568089430894309
+    },
+    "new_wells": {
+      "recordings": 114,
+      "with_alarm": 98,
+      "first": 0.3673469387755102,
+      "top3": 0.7551020408163265,
+      "first_per_type": 0.3250820440693858,
+      "top3_per_type": 0.5700890764181903
+    }
+  },
   "cleaning": {
     "Downhole pressure (bar)": 0.7221,
     "Wellhead pressure (bar)": 0.0895,

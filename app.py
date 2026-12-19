@@ -31,8 +31,19 @@ SIMPLE = {0: "Normal day, no problem", 1: "Sudden rise in water", 2: "Safety val
 ALARM_RISK = 0.5      # alarm when risk is above 50% ...
 ALARM_MINUTES = 20    # ... for 20 minutes in a row
 # Recordings that show the idea best: they are listed first for their problem
-GOOD_DEMOS = ["2/WELL-00003_20170728130240.parquet", "9/WELL-00016_20150418132043.parquet"]
+GOOD_DEMOS = {"known": ["2/WELL-00011_20140515083000.parquet", "7/WELL-00001_20170226130146.parquet", "8/WELL-00027_20230918170106.parquet"],
+              "new": ["2/WELL-00003_20170728130240.parquet", "9/WELL-00016_20150418132043.parquet"]}
 FONT = "Inter, Segoe UI, sans-serif"
+PLAYBOOK = json.loads((ROOT / "playbook.json").read_text(encoding="utf-8"))     # where each problem is, and how to fix it
+FIELDS = json.loads((ROOT / "fields.json").read_text(encoding="utf-8"))         # example field numbers, not from the dataset
+
+
+def well_number(name):
+    return int(name.split("/")[1][5:10])
+
+
+def field_of(well):
+    return next((f for f, wells in FIELDS.items() if f != "_note" and well in wells), "Not set")
 
 # ------------------------------------------------------------ look and feel
 st.markdown("""
@@ -131,14 +142,15 @@ def plot_style(fig, height, title=None):
 
 # ------------------------------------------------------------ load model + data
 @st.cache_resource
-def load_model():
-    return joblib.load(ROOT / "models" / "model.joblib")
+def load_model(group="new"):
+    """"new": tested on wells it has never seen. "known": tested on new recordings from wells it has learned from."""
+    return joblib.load(ROOT / "models" / ("model.joblib" if group == "new" else "known_wells.joblib"))
 
 
 @st.cache_data
-def load_test():
-    test = pd.read_parquet(ROOT / "models" / "test_recordings.parquet")
-    saved = load_model()
+def load_test(group="new"):
+    test = pd.read_parquet(ROOT / "models" / ("test_recordings.parquet" if group == "new" else "known_recordings.parquet"))
+    saved = load_model(group)
     test["risk"] = saved["model"].predict_proba(test[saved["clues"]].fillna(saved["typical"]))[:, 1]
     # Classic alarm without machine learning (limits tuned in the notebook): a big change in 5 minutes
     b = json.loads((ROOT / "models" / "results.json").read_text())["baseline"]
@@ -154,35 +166,52 @@ def persist(flags, minutes):
 
 
 @st.cache_data
-def recording(name):
+def recording(name, group):
     """One recording, minute by minute, with the alarm worked out."""
-    r = load_test().query("recording == @name").sort_values("time").reset_index(drop=True)
+    r = load_test(group).query("recording == @name").sort_values("time").reset_index(drop=True)
     r["alarm"] = persist(r["risk"] > ALARM_RISK, ALARM_MINUTES)
     r["rule_alarm"] = persist(r["rule"], ALARM_MINUTES)
     return r
 
 
+def guesses(r, group):
+    """Chance of each problem type (1 to 9) every minute, averaged over the last 20 minutes like in the notebook."""
+    saved = load_model(group)
+    chance = saved["diagnosis"].predict_proba(r[saved["clues"]].fillna(saved["typical"]))
+    chance = pd.DataFrame(chance, columns=saved["diagnosis"].classes_).reindex(columns=range(1, 10), fill_value=0)
+    return chance.rolling(ALARM_MINUTES, min_periods=1).mean().round(3).to_numpy().tolist()
+
+
 @st.cache_data
-def live_html(name, title):
+def live_html(name, title, group, book, field):
     """Fill the animated live view (ui/live.html) with this recording's data."""
-    r = recording(name)
+    r = recording(name, group)
+    d = results["diagnosis"]["new_wells" if group == "new" else "known_wells"]
+    trust = (f"This well is new to the model, so check every guess: the first one was right in only {d['first']:.0%} of our tests."
+             if group == "new" else f"On wells it knows, the first guess was right in {d['first']:.0%} of our tests ({d['first_per_type']:.0%} if every problem type counts the same).")
     clean = lambda s: [None if pd.isna(v) else round(float(v), 4) for v in s]
     data = {
         "subtitle": title,
         "times": r["time"].dt.strftime("%Y-%m-%dT%H:%M:%S").tolist(),
         "risk": clean(r["risk"]), "alarm": r["alarm"].astype(bool).tolist(),
-        "rule": r["rule_alarm"].astype(bool).tolist(), "well": f"Well {int(name.split('/')[1][5:10])}",
+        "rule": r["rule_alarm"].astype(bool).tolist(), "well": f"Well {well_number(name)}", "field": field,
         "stage": r["stage"].astype(int).tolist(), "threshold": ALARM_RISK, "start": min(10, len(r) - 1),
+        "guess": guesses(r, group), "names": SIMPLE, "book": book, "trust": trust, "wait": ALARM_MINUTES,
         "sensors": [{"name": n, "unit": u, "values": clean(r[f"{s} avg"])} for s, (n, u) in SENSORS.items()],
     }
     return (ROOT / "ui" / "live.html").read_text(encoding="utf-8").replace("__DATA__", json.dumps(data))
 
 
 results = json.loads((ROOT / "models" / "results.json").read_text())
-test = load_test()
-info = test.groupby("recording").agg(kind=("problem_type", "first"), start=("time", "min"), minutes=("time", "size"))
-info = info[info.minutes >= 60].sort_values(["kind", "start"])
-info["label"] = [f"Well {int(n.split('/')[1][5:10])} · {r.start:%d %b %Y, %H:%M}" for n, r in info.iterrows()]
+
+
+@st.cache_data
+def recording_list(group):
+    info = load_test(group).groupby("recording").agg(kind=("problem_type", "first"), start=("time", "min"), minutes=("time", "size"))
+    info = info[info.minutes >= 60].sort_values(["kind", "start"])
+    info["label"] = [f"Well {well_number(n)} · {r.start:%d %b %Y, %H:%M}" for n, r in info.iterrows()]
+    return info
+
 
 # ------------------------------------------------------------ sidebar
 LOGO = """<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a1205" stroke-width="2.2"
@@ -192,27 +221,49 @@ st.sidebar.markdown(f"""<div class="brand"><div class="logo">{LOGO}</div>
 <div><b>Well PdM</b><small>Spots well problems early</small></div></div>""", unsafe_allow_html=True)
 st.sidebar.caption("Uses real data from offshore oil wells")
 st.sidebar.write("")
-page = st.sidebar.radio("Page", [":material/monitoring: Live monitoring", ":material/analytics: Results",
+page = st.sidebar.radio("Page", [":material/monitoring: Live monitoring", ":material/build: Fix guide", ":material/analytics: Results",
                                  ":material/tune: Alarm settings", ":material/database: About the data"],
                         label_visibility="collapsed")
 
 
 # ------------------------------------------------------------ page 1: live monitoring
 def live():
+    group = st.radio("Which wells?", ["known", "new"], horizontal=True, key="group",
+                     format_func=lambda g: {"known": "Wells the model knows", "new": "Brand new wells (harder)"}[g],
+                     help="The recordings are always hidden from the model. The choice is whether it has learned from the same well before.")
+    info = recording_list(group)
     left, right = st.columns(2)
     kinds = sorted(info.kind.unique(), key=lambda k: (k == 0, k))          # problems first, normal days last
-    kind = left.selectbox("1. What happens in the recording?", kinds, index=kinds.index(2),
-                          format_func=lambda k: SIMPLE[k], help="Every recording is real and comes from a well the model had never seen.")
-    names = sorted(info.index[info.kind == kind], key=lambda n: n not in GOOD_DEMOS)      # best demo first
-    choice = right.selectbox("2. Which recording?", names, key=f"recording_{kind}",
-                             format_func=lambda n: info.label[n] + (" (good demo)" if n in GOOD_DEMOS else ""))
+    kind = left.selectbox("1. What happens in the recording?", kinds, index=kinds.index(2), key=f"kind_{group}",
+                          format_func=lambda k: SIMPLE[k], help="Every recording is real and was hidden from the model.")
+    names = sorted(info.index[info.kind == kind], key=lambda n: n not in GOOD_DEMOS[group])      # best demo first
+    choice = right.selectbox("2. Which recording?", names, key=f"recording_{group}_{kind}",
+                             format_func=lambda n: info.label[n] + (" (good demo)" if n in GOOD_DEMOS[group] else ""))
     if kind:
         left.caption(f"Technical name: {PROBLEMS[kind]}")
     right.caption("Press **Play** below, or **Skip to problem** to jump close to the event.")
-    components.html(live_html(choice, f"{SIMPLE[kind]} · {info.label[choice]}"), height=1300)
+    components.html(live_html(choice, f"{SIMPLE[kind]} · {info.label[choice]}", group, PLAYBOOK, field_of(well_number(choice))), height=2000)
 
 
-# ------------------------------------------------------------ page 2: results
+# ------------------------------------------------------------ page 2: look up the fix for a known problem
+def fix_guide():
+    hero("Fix guide", "Already know what went wrong? Pick the problem to see where it is and what to do first.", "right 0 top 50%")
+    kind = st.selectbox("What is the problem?", range(1, 10), index=1, key="fix_kind", format_func=lambda k: SIMPLE[k])
+    st.caption(f"Technical name: {PROBLEMS[kind]}")
+    b = PLAYBOOK[str(kind)]
+    steps = "".join(f'<li style="margin-bottom:8px">{s}</li>' for s in b["steps"])
+    st.markdown(f"""<div class="card" style="border-color:rgba(34,197,94,.45);margin-bottom:14px"><div class="lbl">Suggested fix</div>
+<div style="font-size:21px;font-weight:700;line-height:1.4;margin-top:6px">{b['fix']}</div></div>
+<div class="cards"><div class="card"><div class="lbl">Zone</div><div style="font-size:18px;font-weight:700;margin-top:6px">{b['zone']}</div></div>
+<div class="card"><div class="lbl">Part to check</div><div style="font-size:18px;font-weight:700;margin-top:6px">{b['part']}</div></div></div>
+<div class="card" style="margin-bottom:14px"><div class="sec">Step by step</div><ol style="margin:0;padding-left:22px;line-height:1.55">{steps}</ol></div>""",
+                unsafe_allow_html=True)
+    st.warning(f"**Be careful:** {b['care']}", icon=":material/warning:")
+    st.caption("This page is a checklist we wrote from general industry practice. It does not use the model. "
+               "The operator and the site procedure always decide.")
+
+
+# ------------------------------------------------------------ page 3: results
 def results_page():
     d, e = results["data"], results["early_warning"]
     best = next(x for x in results["results"] if x["Model"] == results["best_model"])
@@ -271,6 +322,18 @@ def results_page():
                f"or temperature more than {b['temperature_limit_c']:g} °C, within 5 minutes, and this lasts 20 minutes.")
     st.write("")
 
+    # Second model: does it name the right problem?
+    g = results["diagnosis"]
+    def named(name, v):
+        return (f'<tr><td><b>{name}</b></td><td>{v["first"]:.0%}</td><td>{v["top3"]:.0%}</td>'
+                f'<td>{v["first_per_type"]:.0%}</td><td>{v["with_alarm"]} of {v["recordings"]}</td></tr>')
+    st.markdown(f"""<div class="card"><div class="sec">Does it name the right problem?</div>
+<table class="cmp"><tr><th>Tested on</th><th>First guess right</th><th>Right answer in its top 3</th><th>First guess right, every problem type counted equally</th><th>Problem recordings with an alarm</th></tr>
+{named("Wells it already knows", g["known_wells"])}{named("Wells it has never seen", g["new_wells"])}</table></div>""", unsafe_allow_html=True)
+    st.caption("When the alarm goes off, a second model names the likely problem. That also tells us which part of the well to check. "
+               "Most recordings are one problem type (unsteady flow), so the fourth column is the stricter score.")
+    st.write("")
+
     # Alarm level trade-off: lower level = more problems caught, but more false alarms
     t = pd.DataFrame(results["tradeoff"])
     fig = go.Figure()
@@ -319,7 +382,7 @@ def results_page():
                         config={"displayModeBar": False})
 
 
-# ------------------------------------------------------------ page 3: alarm settings playground
+# ------------------------------------------------------------ page 4: alarm settings playground
 @st.cache_data
 def recordings_arrays():
     """Every test recording as plain arrays, for fast what-if calculations."""
@@ -423,7 +486,7 @@ def settings_page():
                "on these same wells, so real-life numbers may be a little worse.")
 
 
-# ------------------------------------------------------------ page 4: about the data
+# ------------------------------------------------------------ page 5: about the data
 def about():
     d = results["data"]
     hero("About the data", 'Everything here is real. Petrobras, an oil company in Brazil, shared recordings from its sea wells in the free '
@@ -439,7 +502,7 @@ def about():
  <div class="card step"><div class="num">1</div><b>Get the data</b><p>Real sensor readings, one every second. Experts already marked when each problem happened.</p></div>
  <div class="card step" style="animation-delay:.06s"><div class="num">2</div><b>Clean it and find clues</b><p>Throw out readings from broken sensors. Then, every minute, ask: is it away from its usual level (drift)? Is it shaking? Did it just change?</p></div>
  <div class="card step" style="animation-delay:.12s"><div class="num">3</div><b>Keep some wells hidden</b><p>The model learns from 31 wells. The other 9 are kept secret for the final exam.</p></div>
- <div class="card step" style="animation-delay:.18s"><div class="num">4</div><b>Teach the model</b><p>We show it many examples of good and bad moments. We tried two models, and Random Forest did best.</p></div>
+ <div class="card step" style="animation-delay:.18s"><div class="num">4</div><b>Teach the model</b><p>We show it many examples of good and bad moments. We tried two models, and Random Forest did best. A second one learns to name the problem.</p></div>
  <div class="card step" style="animation-delay:.24s"><div class="num">5</div><b>Sound the alarm</b><p>Every minute it gives a risk score. If the risk stays above 50% for 20 minutes, the alarm goes off.</p></div>
 </div>""", unsafe_allow_html=True)
     st.write("")
@@ -462,6 +525,8 @@ def about():
 
 if page.endswith("Live monitoring"):
     live()
+elif page.endswith("Fix guide"):
+    fix_guide()
 elif page.endswith("Results"):
     results_page()
 elif page.endswith("Alarm settings"):

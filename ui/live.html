@@ -97,10 +97,74 @@
   .lanes .lh { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   .lanes .lh b { color: var(--text); font-weight: 600; }
 
+  /* danger banner: calm (green), watch (amber), danger (red with a turning beacon) */
+  .danger { position: relative; overflow: hidden; display: flex; align-items: center; gap: 22px; padding: 16px 24px; min-height: 124px;
+    border-radius: 20px; border: 1px solid; transition: background .4s, border-color .4s; --c: var(--green); border-color: rgba(34,197,94,.3); background: #0e1a17; }
+  .danger.watch { --c: var(--amber); border-color: rgba(245,165,36,.5); background: #1d170c; }
+  .danger.alarm { --c: var(--red); border-color: #ef4444; background: #2b0d10; }
+  .danger.alarm:not(.seen) { animation: throb 1.1s ease-in-out infinite; }
+  @keyframes throb { 0%,100% { background: #2b0d10; box-shadow: 0 0 0 0 rgba(239,68,68,0); } 50% { background: #6d1217; box-shadow: 0 0 46px 4px rgba(239,68,68,.5); } }
+  .beacon { position: relative; width: 84px; height: 84px; flex: none; z-index: 1; }
+  .beacon svg { position: relative; width: 100%; height: 100%; display: block; }
+  .beam { position: absolute; left: 66px; top: 50%; width: 2600px; height: 2600px; margin: -1300px 0 0 -1300px; border-radius: 50%; opacity: 0; pointer-events: none;
+    background: conic-gradient(from 0deg, rgba(255,90,90,.5), transparent 32deg, transparent 180deg, rgba(255,90,90,.5) 180deg, transparent 212deg, transparent); }
+  .danger.alarm:not(.seen) .beam { opacity: 1; animation: turn 2.2s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  .dtext { position: relative; z-index: 1; flex: 1; min-width: 0; }
+  .dtext .big { font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--c); }
+  .danger.alarm .dtext .big { font-size: 46px; color: #fff; letter-spacing: .02em; }
+  .dtext .what { font-size: 16px; font-weight: 600; margin-top: 6px; }
+  .dtext .more { font-size: 13px; color: #b9c4d0; margin-top: 4px; }
+  .dbtns { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; flex: none; }
+  .dbtns .btn { justify-content: center; }
+  .danger.alarm .dbtns #ack { background: #fff; color: #7f1d1d; border: none; }
+  .edge { position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0; box-shadow: inset 0 0 60px 10px rgba(239,68,68,.6); border-radius: 20px; }
+  .edge.on { animation: edge 1.1s ease-in-out infinite; }
+  @keyframes edge { 0%,100% { opacity: .1; } 50% { opacity: .85; } }
+
+  /* where is it + what to do */
+  .where { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; }
+  .pad { padding: 16px 18px; }
+  .pad h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+  .pad .hint { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  #map { width: 100%; height: auto; display: block; margin-top: 10px; border-radius: 12px; }
+  #map .zone { font: 700 13px Inter, sans-serif; fill: #9fb0c2; letter-spacing: .04em; }
+  #map .pl { font: 500 14px Inter, sans-serif; fill: #a9b7c6; }
+  #map .spot circle { fill: #22c55e; opacity: .8; }
+  #map .spot .halo { opacity: 0; }
+  #map .spot.maybe circle { fill: #f5a524; opacity: 1; }
+  #map .spot.hit circle { fill: #ef4444; opacity: 1; }
+  #map .spot.hit .halo { animation: halo 1.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes halo { from { transform: scale(.5); opacity: .8; } to { transform: scale(3.4); opacity: 0; } }
+  #map .spot.hit .pl { fill: #fff; font-weight: 700; font-size: 16px; }
+  #map .spot.maybe .pl { fill: #f5c86b; }
+  .facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+  .facts div { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+  .facts small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 500; margin-bottom: 2px; }
+  .guess { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; width: 100%; text-align: left; margin-top: 8px; padding: 9px 12px; border-radius: 10px; cursor: pointer;
+    background: #0f161e; border: 1px solid var(--line); color: var(--text); font: 600 13.5px Inter, sans-serif; }
+  .guess:hover { background: #17212c; }
+  .guess.on { border-color: var(--red); background: rgba(239,68,68,.1); }
+  .guess .tr { grid-column: 1 / -1; height: 5px; border-radius: 9px; background: #1d2834; overflow: hidden; }
+  .guess .tr i { display: block; height: 100%; background: var(--amber); border-radius: 9px; }
+  .guess.on .tr i { background: var(--red); }
+  .best { margin-top: 14px; padding: 11px 14px; border-radius: 10px; font-size: 15px; font-weight: 700; line-height: 1.45; background: rgba(34,197,94,.1); border: 1px solid rgba(34,197,94,.4); }
+  .best small { display: block; margin-bottom: 3px; font-size: 11.5px; font-weight: 600; color: #22c55e; }
+  .fix h4 { margin: 16px 0 8px; font-size: 14px; font-weight: 700; }
+  .fix ol { margin: 0; padding-left: 22px; font-size: 13.5px; line-height: 1.5; } .fix li { margin-bottom: 5px; padding-left: 2px; } .fix li::marker { color: var(--cyan); font-weight: 700; }
+  .care { margin-top: 10px; padding: 9px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; background: rgba(245,165,36,.1); color: #f7cf86; }
+  .calm { color: var(--muted); font-size: 14px; line-height: 1.6; padding: 70px 24px; text-align: center; }
+  @media (max-width: 720px) {
+    .where, .row, .grid4 { grid-template-columns: minmax(0, 1fr); } .kpis { grid-template-columns: 1fr 1fr; }
+    .danger { flex-wrap: wrap; } .danger.alarm .dtext .big { font-size: 34px; } .dbtns { flex-direction: row; }
+  }
+  @media (prefers-reduced-motion: reduce) { .danger, .beam, .edge.on, #map .halo { animation: none !important; } .edge.on { opacity: .5; } }
+
   kbd { font: 600 10.5px Inter; background: #1a2532; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--muted); }
 </style>
 </head>
 <body>
+<div class="edge" id="edge"></div>
 <div class="wrap">
   <div class="top">
     <div class="title">
@@ -122,6 +186,36 @@
       <div class="scrubinfo"><span id="clock">--</span><span><kbd>Space</kbd> play / pause</span></div>
       <input id="range" type="range" min="0" step="0.01">
     </div>
+  </div>
+
+  <div class="danger" id="danger" role="status">
+    <div class="beam"></div>
+    <div class="beacon"><svg viewBox="0 0 84 84"><path d="M18 60V40a24 24 0 0 1 48 0v20z" fill="var(--c)"/><path d="M27 56V41a15 15 0 0 1 12-14.600" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="4" stroke-linecap="round"/><rect x="11" y="60" width="62" height="13" rx="4" fill="#3a4858"/></svg></div>
+    <div class="dtext"><div class="big" id="dBig"></div><div class="what" id="dWhat"></div><div class="more" id="dMore"></div></div>
+    <div class="dbtns"><button class="btn" id="ack">I have seen it</button><button class="btn" id="sound"></button></div>
+  </div>
+
+  <div class="where">
+    <div class="card pad">
+      <h3>Where is it?</h3><div class="hint" id="mapHint"></div>
+      <svg id="map" viewBox="0 0 560 400" role="img" aria-label="Drawing of the well, from the platform down to the oil">
+        <defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f3550"/><stop offset="1" stop-color="#0a1f30"/></linearGradient></defs>
+        <rect width="560" height="92" fill="#131e2a"/><rect y="92" width="560" height="166" fill="url(#sea)"/><rect y="258" width="560" height="142" fill="#231d18"/>
+        <ellipse cx="120" cy="392" rx="190" ry="26" fill="#0c0a08"/>
+        <g fill="none" stroke="#5b6f84" stroke-width="3"><path d="M402 72V112M512 72V112M402 112L512 72M402 72L512 112"/><path d="M476 60L488 14L500 60M480 44H496" stroke-width="2"/></g>
+        <rect x="390" y="60" width="134" height="12" rx="3" fill="#7d90a5"/>
+        <g fill="none" stroke-linecap="round"><path d="M120 250V384" stroke="#8fa2b6" stroke-width="9"/><path d="M120 250V384" stroke="#231d18" stroke-width="3"/>
+        <path d="M132 238H380Q440 238 440 178V52" stroke="#8fa2b6" stroke-width="6"/><path d="M120 222V206H350Q410 206 410 146V72" stroke="#5f9fc0" stroke-width="4"/></g>
+        <rect x="107" y="220" width="26" height="38" rx="4" fill="#c9a24a"/>
+        <text class="zone" x="12" y="30">ZONE 4</text><text class="pl" x="12" y="45">Platform</text><text class="zone" x="12" y="120">ZONE 3</text><text class="pl" x="12" y="135">Undersea pipes</text><text class="zone" x="12" y="232">ZONE 2</text><text class="pl" x="12" y="247">Wellhead</text><text class="zone" x="12" y="296">ZONE 1</text><text class="pl" x="12" y="311">Inside the well</text>
+        <g class="spot" id="spot-choke"><circle class="halo" cx="440" cy="48" r="9"/><circle cx="440" cy="48" r="7"/><text class="pl" x="428" y="46" text-anchor="end">Choke valve</text></g><g class="spot" id="spot-riser"><circle class="halo" cx="440" cy="152" r="9"/><circle cx="440" cy="152" r="7"/><text class="pl" x="456" y="156" text-anchor="start">Riser</text></g>
+        <g class="spot" id="spot-service"><circle class="halo" cx="215" cy="206" r="9"/><circle cx="215" cy="206" r="7"/><text class="pl" x="215" y="192" text-anchor="middle">Service pipe</text></g><g class="spot" id="spot-line"><circle class="halo" cx="320" cy="238" r="9"/><circle cx="320" cy="238" r="7"/><text class="pl" x="320" y="227" text-anchor="middle">Production pipe</text></g>
+        <g class="spot" id="spot-dhsv"><circle class="halo" cx="120" cy="302" r="9"/><circle cx="120" cy="302" r="7"/><text class="pl" x="138" y="306" text-anchor="start">Safety valve</text></g><g class="spot" id="spot-bottom"><circle class="halo" cx="120" cy="366" r="9"/><circle cx="120" cy="366" r="7"/><text class="pl" x="138" y="370" text-anchor="start">Bottom of the well</text></g>
+      </svg>
+      <div class="facts"><div><small>Field (example number)</small><span id="fField"></span></div><div><small>Well</small><span id="fWell"></span></div><div><small>Zone</small><span id="fZone"></span></div><div><small>Part to check</small><span id="fPart"></span></div></div>
+      <div class="hint" style="margin-top:10px">The well number is real. The dataset does not name the oil field, so the field number is our own example.</div>
+    </div>
+    <div class="card pad fix"><h3>What is it, and what should we do?</h3><div id="advice"></div></div>
   </div>
 
   <div class="kpis">
@@ -341,6 +435,68 @@ const sensorCharts = D.sensors.map((s, k) => {
   return { chart: makeChart(el.querySelector('canvas'), s.values, SENSOR_COLORS[k]), unit: s.unit, has, out: el.querySelector('#sv' + k) };
 });
 
+// ---------- danger banner, location and advice
+const kindsAt = i => D.guess[i].map((p, k) => ({ k: k + 1, p })).sort((a, b) => b.p - a.p).filter((g, n) => n === 0 || (n < 3 && g.p >= .05));
+const aboveFor = i => { let n = 0; while (n <= i && D.risk[i - n] > THR) n++; return n; };       // minutes in a row above the line
+const alarmStart = i => { while (i > 0 && D.alarm[i - 1]) i--; return i; };
+const lastAlarm = i => { while (i >= 0 && !D.alarm[i]) i--; return i; };                          // last minute with the alarm on
+let picked = null, seenAlarm = -1, fixedAlarm = -1, soundOn = false, audio = null, lastBeep = 0, adviceKey = '', level = 'ok';
+$('fWell').textContent = D.well; $('fField').textContent = D.field;
+$('ack').onclick = () => { const i = Math.floor(pos); if (level === 'check') fixedAlarm = lastAlarm(i); else seenAlarm = alarmStart(i); dirty = true; };
+const soundLabel = () => { $('sound').textContent = soundOn ? 'Sound is on' : 'Turn sound on'; $('sound').setAttribute('aria-pressed', soundOn); };
+$('sound').onclick = () => { soundOn = !soundOn; if (soundOn) { audio = audio || new AudioContext(); audio.resume(); } soundLabel(); };
+soundLabel();
+function beep(ts) {                                   // two-tone siren while an alarm has not been seen
+  if (!soundOn || !playing || level !== 'alarm' || seenAlarm === alarmStart(Math.floor(pos)) || ts - lastBeep < 900) return;
+  lastBeep = ts;
+  [[880, 0], [620, .3]].forEach(([f, d]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d;
+    o.frequency.value = f; g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + .28); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .3); });
+}
+function drawDanger(i) {
+  // After an alarm stops, the banner stays on until someone marks it as fixed: the readings can calm down while the problem is still there
+  const la = lastAlarm(i), open = la >= 0 && la !== fixedAlarm;
+  level = D.alarm[i] ? 'alarm' : open ? 'check' : D.risk[i] > THR ? 'watch' : 'ok';
+  const seen = level === 'alarm' && seenAlarm === alarmStart(i);
+  $('danger').className = `danger ${level === 'check' ? 'watch' : level}${seen ? ' seen' : ''}`;
+  $('edge').className = 'edge' + (level === 'alarm' && !seen ? ' on' : '');
+  $('ack').style.display = level === 'check' || (level === 'alarm' && !seen) ? '' : 'none';
+  $('ack').textContent = level === 'check' ? 'Mark as fixed' : 'I have seen it';
+  const top = kindsAt(level === 'check' ? la : i);
+  if (level === 'ok' || (picked && !top.some(g => g.k === picked))) picked = null;
+  const show = picked || top[0].k, book = D.book[show];
+  if (level === 'alarm') {
+    $('dBig').textContent = 'DANGER'; $('dWhat').textContent = `Check first: ${D.book[top[0].k].part}`;
+    const m = i - alarmStart(i);
+    $('dMore').textContent = `${D.book[top[0].k].zone}. Alarm on for ${m} min.${seen ? ' You have seen this alarm.' : ''}`;
+  } else if (level === 'check') {
+    $('dBig').textContent = 'Still needs a check'; $('dWhat').textContent = `Check first: ${D.book[top[0].k].part}`;
+    $('dMore').textContent = `The alarm stopped ${i - la} min ago, but nobody has confirmed the fix.`;
+  } else if (level === 'watch') {
+    const left = Math.max(1, D.wait - aboveFor(i));
+    $('dBig').textContent = 'Watch this well'; $('dWhat').textContent = 'The risk is above 50%.';
+    $('dMore').textContent = `If it stays there, the alarm goes off in ${left} min.`;
+  } else { $('dBig').textContent = 'All clear'; $('dWhat').textContent = 'The model sees no danger right now.'; $('dMore').textContent = ''; }
+
+  // map
+  document.querySelectorAll('#map .spot').forEach(s => s.classList.remove('hit', 'maybe'));
+  if (level !== 'ok') { top.forEach(g => $('spot-' + D.book[g.k].spot).classList.add('maybe')); const s = $('spot-' + book.spot); s.classList.remove('maybe'); s.classList.add('hit'); }
+  $('mapHint').textContent = level === 'ok' ? 'Green means no problem is suspected.' : 'Red is the place to check. Orange dots are the other possible places.';
+  $('fZone').textContent = level === 'ok' ? 'None' : book.zone; $('fPart').textContent = level === 'ok' ? 'None' : book.part;
+
+  // advice (only rebuilt when something changed, so it can be clicked while playing)
+  const key = level === 'ok' ? 'ok' : JSON.stringify([show, top.map(g => [g.k, Math.round(g.p * 100)])]);
+  if (key === adviceKey) return; adviceKey = key;
+  if (level === 'ok') { $('advice').innerHTML = '<div class="calm">Nothing to do right now.<br>When the risk goes above 50%, the likely problem and the first steps appear here.</div>'; return; }
+  $('advice').innerHTML = `<div class="hint">The model's best guesses (up to 3). Click one to see its place and its steps. ${D.trust}</div>` +
+    top.map(g => `<button class="guess${g.k === show ? ' on' : ''}" data-k="${g.k}"><span>${D.names[g.k]}</span><span>${Math.round(g.p * 100)}%</span><span class="tr"><i style="width:${g.p * 100}%"></i></span></button>`).join('') +
+    `<div class="best"><small>Suggested fix</small>${book.fix}</div><h4>First steps</h4><ol>${book.steps.map(s => `<li>${s}</li>`).join('')}</ol><div class="care"><b>Be careful:</b> ${book.care}</div>
+     <div class="hint" style="margin-top:10px">The model picks the problem. The fix and the steps come from a checklist we wrote. The operator and the site procedure always decide.</div>`;
+}
+$('advice').addEventListener('click', e => { const b = e.target.closest('.guess'); if (b) { picked = +b.dataset.k; dirty = true; } });
+// make the frame exactly as tall as the page
+const fit = () => { try { window.frameElement.style.height = document.querySelector('.wrap').offsetHeight + 12 + 'px'; } catch (e) {} };
+let tallest = 0; new ResizeObserver(() => { const now = document.querySelector('.wrap').offsetHeight; if (now > tallest || innerWidth !== fit.w) { tallest = now; fit.w = innerWidth; fit(); } }).observe(document.querySelector('.wrap'));
+
 // ---------- render
 const R = 2 * Math.PI * 30; $('ring').style.strokeDasharray = R;
 let shownEvents = -1;
@@ -361,8 +517,10 @@ function render() {
   $('kStage').textContent = st.name; $('kStage').style.color = st.color;
   $('kStage').style.background = st.color + '1f'; $('kStage').style.border = `1px solid ${st.color}55`;
 
+  drawDanger(i);
   const status = $('status');
   if (D.alarm[i]) { status.className = 'status alarm'; $('statusText').textContent = 'Alarm! A problem may be starting'; }
+  else if (level === 'check') { status.className = 'status watch'; $('statusText').textContent = 'Not confirmed fixed yet'; }
   else if (risk > THR) { status.className = 'status watch'; $('statusText').textContent = 'Keep an eye on it'; }
   else { status.className = 'status normal'; $('statusText').textContent = 'All good'; }
 
@@ -379,7 +537,7 @@ function render() {
     $('events').innerHTML = visible.length ? visible.slice().reverse().map(e => `
       <div class="ev ${e.on ? (e.src === 'rule' ? 'rule' : 'on') : 'off'}"><div class="ico">${e.on ? ICON.alarm : ICON.ok}</div>
       <div><b>${e.on ? 'Alarm on' : 'Alarm off'}<span class="${e.src === 'ml' ? 'tagml' : 'tagrule'}">${e.src === 'ml' ? 'OUR MODEL' : 'SIMPLE ALARM'}</span></b>
-      <small>${hhmm(times[e.i])} · minute ${e.i}${e.src === 'ml' ? ` · risk ${Math.round(D.risk[e.i] * 100)}%` : ''}</small></div></div>`).join('')
+      <small>${hhmm(times[e.i])} · minute ${e.i}${e.src === 'ml' ? ` · risk ${Math.round(D.risk[e.i] * 100)}%${e.on ? ' · ' + D.names[kindsAt(e.i)[0].k] : ''}` : ''}</small></div></div>`).join('')
       : '<div class="empty">No alarms yet</div>';
   }
 }
@@ -390,7 +548,8 @@ function loop(ts) {
     last = ts;
     if (pos >= N - 1) setPlaying(false);
   }
-  if (dirty) { render(); dirty = false; }
+  if (dirty) { dirty = false; render(); }
+  beep(ts);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

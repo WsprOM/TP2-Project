@@ -2,7 +2,7 @@
 
 A machine learning model, trained on **real sensor data from Petrobras offshore oil wells**, that raises an
 alarm when a well starts to develop a problem. A small app replays recordings the model never saw and
-shows the readings, the failure risk and the alarms.
+shows the readings, the failure risk, where the problem probably is and what to check first.
 
 ## What's in this folder
 
@@ -10,10 +10,11 @@ shows the readings, the failure risk and the alarms.
 |---|---|
 | **Well PdM Dashboard** (shortcut) | Double-click to open the app |
 | `PdM_Notebook.ipynb` | **The whole project, step by step** (data → clues → training → results) |
-| `app.py` | The app (4 pages: Live monitoring, Results, Alarm settings, About the data) |
+| `app.py` | The app (5 pages: Live monitoring, Fix guide, Results, Alarm settings, About the data) |
 | `models/` | The trained model + results, saved by the notebook |
+| `playbook.json` | For each problem type: the zone, the part to check, the suggested fix and the first steps (easy to edit) |
+| `fields.json` | The field number of each well. **Example numbers made up for this project**, because the dataset does not name the fields |
 | `data/raw/` | The real well recordings (Petrobras 3W dataset) |
-| `full_version/` | A more advanced version (more sensors, 4 models, fault-type classifier) – extra work, optional |
 
 ## Results – tested on 9 new wells the model never saw
 
@@ -44,6 +45,17 @@ Both alarms must last 20 minutes in a row.
 - **Conclusion:** every well behaves differently, so on a real platform the model should first be trained on that
   platform's own wells, and run silently next to the existing alarms before anyone relies on it.
 
+**Does it name the right problem?** A second Random Forest names the problem type when the alarm goes off. Each type belongs to
+one part of the well, so it also tells the operator where to look.
+
+| Tested on | First guess right | In its top 3 | First guess right, every type counted equally |
+|---|---|---|---|
+| Wells it already knows | 92% | 98% | 71% |
+| New wells | 37% | 76% | 33% |
+
+These count only the problem recordings where the alarm went off (113 of 131 known, 98 of 114 new). Most of them are flow
+instability, so the last column is the stricter score. Some types have very few recordings.
+
 **What changed to work on new wells**
 - **Clues:** the plain sensor average was replaced by **drift** – the 5-minute average minus the well's own average
   of the last hour. Each well has its own normal pressure, so comparing a well with its own past carries over better.
@@ -68,13 +80,21 @@ The 50% level was fixed in advance. Picking the best-looking level from this tab
 
 ## The app
 
-- **Live monitoring** – replays a recording from a new well minute by minute: sensors, failure risk, alarm log.
+- **Live monitoring** – replays a hidden recording minute by minute: sensors, failure risk, alarm log.
+  - **Which wells?** Switch between wells the model knows (default) and brand new wells (harder).
+  - **Danger banner** – green, amber or a flashing red beacon, with an optional siren. "I have seen it" stops the flashing.
+    After the alarm stops, it stays amber until someone presses "Mark as fixed", because readings can calm down while the problem is still there.
+  - **Where is it?** A drawing of the well with the field, well, zone and part to check. The well number is real; the field number is an example.
+  - **What is it, and what should we do?** The model's best guesses, with a suggested fix and first steps for each. These are a checklist written for
+    this project from general practice (`playbook.json`), not made by the model. A real platform must use its own procedures.
   - **Who noticed first?** Lanes for what really happened, our model and a simple alarm without machine learning,
     so you can see which one warns first.
-  - Best recordings to show: *Safety valve closes · Well 3 · 28 Jul 2017* (default) and
+  - Best recordings to show: *Safety valve closes · Well 11 · 15 May 2014* (default, known well). On new wells:
+    *Safety valve closes · Well 3 · 28 Jul 2017* and
     *Ice-like plug, service pipe · Well 16 · 18 Apr 2015* (the alarm comes 93 minutes ahead and the simple alarm never
     goes off, but the risk was already high before the problem began).
   - Pick a recording with the two lists at the top: what happens, then which recording.
+- **Fix guide** – pick a known problem, such as *Safety valve closes*, and see where it is, the suggested fix and the steps. It does not use the model.
 - **Results** – model comparison, our model vs a simple alarm (known and new wells), alarm-level trade-off, confusion matrix, important clues.
 - **Alarm settings** – sliders for the alarm level and the minutes in a row; shows problems caught, early warnings,
   warning time and false alarms per day on the new wells, compared with the project setting and the classic rule.
