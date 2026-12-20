@@ -8,7 +8,6 @@ import json
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -219,7 +218,7 @@ st.sidebar.markdown(f"""<div class="brand"><div class="logo">{LOGO}</div>
 st.sidebar.caption("Uses real data from offshore oil wells")
 st.sidebar.write("")
 page = st.sidebar.radio("Page", [":material/monitoring: Live monitoring", ":material/build: Fix guide", ":material/analytics: Results",
-                                 ":material/tune: Alarm settings", ":material/database: About the data"],
+                                 ":material/database: About the data"],
                         label_visibility="collapsed")
 
 
@@ -379,111 +378,7 @@ def results_page():
                         config={"displayModeBar": False})
 
 
-# ------------------------------------------------------------ page 4: alarm settings playground
-@st.cache_data
-def recordings_arrays():
-    """Every test recording as plain arrays, for fast what-if calculations."""
-    out = []
-    for _, g in load_test().sort_values("time").groupby("recording"):
-        out.append((int(g["problem_type"].iloc[0]), g["stage"].to_numpy(), g["risk"].to_numpy(),
-                    g["rule"].to_numpy(), g["time"].to_numpy()))
-    return out
-
-
-@st.cache_data
-def alarm_stats(level, minutes, use_rule=False):
-    """Early warning, warning minutes and false alarms per day for one alarm setting (same as the notebook)."""
-    early, warn, false_alarms, hours, minutes_on = [], [], 0, 0.0, 0
-    for kind, stage, risk, rule, time in recordings_arrays():
-        a = persist(rule if use_rule else risk > level, minutes)
-        if kind == 0:
-            hours += len(a) / 60
-            minutes_on += int(a.sum())
-            false_alarms += int(a[0] + (a[1:] & ~a[:-1]).sum())
-        elif stage[0] == 0:
-            warned = a & (stage == 1)
-            early.append(warned.any())
-            if warned.any() and (stage == 2).any():
-                warn.append((time[stage == 2][0] - time[warned][0]) / np.timedelta64(1, "m"))
-    t = load_test()
-    pred, truth = t["risk"] > level, t["stage"] > 0
-    caught = (pred & truth).sum()
-    return {"recall": caught / truth.sum(), "precision": caught / max(pred.sum(), 1),
-            "early": float(np.mean(early)), "early_n": int(np.sum(early)), "early_of": len(early),
-            "warning": float(np.median(warn)) if warn else float("nan"), "false_per_day": 24 * false_alarms / hours,
-            "normal_on": minutes_on / (60 * hours)}
-
-
-def reset_settings():
-    st.session_state.level, st.session_state.minutes = int(ALARM_RISK * 100), ALARM_MINUTES
-
-
-def settings_page():
-    hero("Alarm settings", "Move the two sliders and see what changes. A sensitive alarm catches more problems. "
-         "A patient one gives fewer false alarms.", "right 0 top 40%")
-    st.session_state.setdefault("level", int(ALARM_RISK * 100))
-    st.session_state.setdefault("minutes", ALARM_MINUTES)
-    c1, c2, c3 = st.columns([5, 5, 2], vertical_alignment="bottom")
-    level = c1.slider("Sound the alarm when the risk is above", 20, 80, step=5, format="%d%%", key="level",
-                      help="Lower catches more problems, but is wrong more often.")
-    minutes = c2.slider("and stays there for this many minutes", 1, 40, key="minutes",
-                        help="Waiting longer ignores short jumps, so there are fewer false alarms. But the alarm comes later.")
-    c3.button("Reset", help="Back to our setting: 50% for 20 minutes", on_click=reset_settings, width="stretch", icon=":material/restart_alt:")
-
-    now, ref = alarm_stats(level / 100, minutes), alarm_stats(ALARM_RISK, ALARM_MINUTES)
-    rule = alarm_stats(ALARM_RISK, minutes, use_rule=True)
-
-    def delta(key, fmt, better_high=True):
-        d = now[key] - ref[key]
-        if np.isnan(d) or abs(d) < 1e-9:
-            return '<div class="sub">same as our setting</div>'
-        good = (d > 0) == better_high
-        return (f'<div class="sub" style="color:{"#22c55e" if good else "#ef4444"}">{"▲" if d > 0 else "▼"} '
-                f'{fmt(abs(d))} compared with our setting</div>')
-
-    pct = lambda v: f"{v:.0%}"
-    warn = "–" if np.isnan(now["warning"]) else f"{now['warning']:.0f}<span style='font-size:16px;color:#8a99ab'> min</span>"
-    st.markdown(f"""<div class="cards">
- <div class="card"><div class="lbl">Problems caught</div><div class="val" style="color:#22c55e">{now['recall']:.0%}</div>
-   {delta("recall", pct)}<div class="bar"><i style="width:{now['recall']:.0%};background:#22c55e"></i></div></div>
- <div class="card" style="animation-delay:.08s"><div class="lbl">Warned early</div><div class="val" style="color:#f5a524">{now['early']:.0%}</div>
-   {delta("early", pct)}<div class="bar"><i style="width:{now['early']:.0%};background:#f5a524"></i></div></div>
- <div class="card" style="animation-delay:.16s"><div class="lbl">Typical time ahead</div><div class="val" style="color:#38bdf8">{warn}</div>
-   {delta("warning", lambda v: f"{v:.0f} min")}</div>
- <div class="card" style="animation-delay:.24s"><div class="lbl">False alarms per day</div><div class="val" style="color:#ef4444">{now['false_per_day']:.1f}</div>
-   {delta("false_per_day", lambda v: f"{v:.1f}", better_high=False)}</div>
-</div>""", unsafe_allow_html=True)
-
-    warn_txt = "" if np.isnan(now["warning"]) else f", typically **{now['warning']:.0f} minutes** ahead"
-    st.info(f"**With these settings:** the model warns early for **{now['early_n']} of {now['early_of']}** "
-            f"problems{warn_txt}. It also gives about **{now['false_per_day']:.1f} false alarms per day**, "
-            f"and is on {now['normal_on']:.0%} of the time when the well is fine.\n\n"
-            f"A simple alarm without machine learning would warn early for {rule['early_n']} of {rule['early_of']}, "
-            f"with {rule['false_per_day']:.1f} false alarms per day, and would be on {rule['normal_on']:.0%} of the time when the well is fine.", icon=":material/lightbulb:")
-
-    # How the waiting time changes things, at the chosen alarm level
-    options = sorted({1, 5, 10, 15, 20, 25, 30, 40, minutes})
-    sweep = pd.DataFrame([{"minutes": m, **alarm_stats(level / 100, m)} for m in options])
-    fig = go.Figure()
-    fig.add_bar(x=sweep["minutes"].astype(str), y=sweep["false_per_day"], name="False alarms per day", yaxis="y2",
-                marker=dict(color=["rgba(239,68,68,.9)" if m == minutes else "rgba(239,68,68,.35)" for m in options]),
-                hovertemplate="%{y:.1f} false alarms per day<extra></extra>")
-    fig.add_scatter(x=sweep["minutes"].astype(str), y=sweep["early"], name="Warned early", mode="lines+markers",
-                    line=dict(color="#f5a524", width=3, shape="spline"), marker=dict(size=9),
-                    hovertemplate="Warned early: %{y:.0%}<extra></extra>")
-    plot_style(fig, 400, "What if the alarm waits longer?")
-    fig.update_layout(showlegend=True, margin=dict(t=90), hovermode="x unified", bargap=0.5,
-                      legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, font=dict(color="#c3cdd8")),
-                      yaxis=dict(range=[0, 1], tickformat=".0%", title="warned early"),
-                      yaxis2=dict(overlaying="y", side="right", title="false alarms per day", showgrid=False,
-                                  tickformat=".0f", range=[0, max(sweep["false_per_day"].max(), 1) * 1.3]))
-    fig.update_xaxes(type="category", title="minutes the alarm waits")
-    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-    st.caption("Our setting is 50% for 20 minutes. To be honest: we picked the 20 minutes after seeing the first results "
-               "on these same wells, so real-life numbers may be a little worse.")
-
-
-# ------------------------------------------------------------ page 5: about the data
+# ------------------------------------------------------------ page 4: about the data
 def about():
     d = results["data"]
     hero("About the data", 'Everything here is real. Petrobras, an oil company in Brazil, shared recordings from its sea wells in the free '
@@ -526,7 +421,5 @@ elif page.endswith("Fix guide"):
     fix_guide()
 elif page.endswith("Results"):
     results_page()
-elif page.endswith("Alarm settings"):
-    settings_page()
 else:
     about()

@@ -10,7 +10,7 @@ shows the readings, the failure risk, where the problem probably is and what to 
 |---|---|
 | **Well PdM Dashboard** (shortcut) | Double-click to open the app |
 | `PdM_Notebook.ipynb` | **The whole project, step by step** (data → clues → training → results) |
-| `app.py` | The app (5 pages: Live monitoring, Fix guide, Results, Alarm settings, About the data) |
+| `app.py` | The app (4 pages: Live monitoring, Fix guide, Results, About the data) |
 | `models/` | The trained model + results, saved by the notebook |
 | `playbook.json` | For each problem type: the zone, the part to check, the suggested fix and the first steps (easy to edit) |
 | `fields.json` | The field number of each well. **Example numbers made up for this project**, because the dataset does not name the fields |
@@ -96,8 +96,6 @@ The 50% level was fixed in advance. Picking the best-looking level from this tab
   - Pick a recording with the two lists at the top: what happens, then which recording.
 - **Fix guide** – pick a known problem, such as *Safety valve closes*, and see where it is, the suggested fix and the steps. It does not use the model.
 - **Results** – model comparison, our model vs a simple alarm (known and new wells), alarm-level trade-off, confusion matrix, important clues.
-- **Alarm settings** – sliders for the alarm level and the minutes in a row; shows problems caught, early warnings,
-  warning time and false alarms per day on the new wells, compared with the project setting and the classic rule.
 - **About the data** – the dataset, the steps and the data cleaning.
 
 ## How to run
