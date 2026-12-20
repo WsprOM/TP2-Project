@@ -141,13 +141,11 @@
   .facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
   .facts div { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
   .facts small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 500; margin-bottom: 2px; }
-  .guess { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; width: 100%; text-align: left; margin-top: 8px; padding: 9px 12px; border-radius: 10px; cursor: pointer;
-    background: #0f161e; border: 1px solid var(--line); color: var(--text); font: 600 13.5px Inter, sans-serif; }
+  .pname { margin-top: 8px; font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
+  .guess { margin: 4px 4px 0 0; padding: 5px 11px; border-radius: 99px; cursor: pointer; background: #0f161e; border: 1px solid var(--line); color: var(--text); font: 600 12.5px Inter, sans-serif; }
   .guess:hover { background: #17212c; }
-  .guess.on { border-color: var(--red); background: rgba(239,68,68,.1); }
-  .guess .tr { grid-column: 1 / -1; height: 5px; border-radius: 9px; background: #1d2834; overflow: hidden; }
-  .guess .tr i { display: block; height: 100%; background: var(--amber); border-radius: 9px; }
-  .guess.on .tr i { background: var(--red); }
+  .also { margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+  .fix summary { margin-top: 14px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--cyan); } .fix details ol { margin-top: 8px; }
   .best { margin-top: 14px; padding: 11px 14px; border-radius: 10px; font-size: 15px; font-weight: 700; line-height: 1.45; background: rgba(34,197,94,.1); border: 1px solid rgba(34,197,94,.4); }
   .best small { display: block; margin-bottom: 3px; font-size: 11.5px; font-weight: 600; color: #22c55e; }
   .fix h4 { margin: 16px 0 8px; font-size: 14px; font-weight: 700; }
@@ -213,7 +211,6 @@
         <g class="spot" id="spot-dhsv"><circle class="halo" cx="120" cy="302" r="9"/><circle cx="120" cy="302" r="7"/><text class="pl" x="138" y="306" text-anchor="start">Safety valve</text></g><g class="spot" id="spot-bottom"><circle class="halo" cx="120" cy="366" r="9"/><circle cx="120" cy="366" r="7"/><text class="pl" x="138" y="370" text-anchor="start">Bottom of the well</text></g>
       </svg>
       <div class="facts"><div><small>Field (example number)</small><span id="fField"></span></div><div><small>Well</small><span id="fWell"></span></div><div><small>Zone</small><span id="fZone"></span></div><div><small>Part to check</small><span id="fPart"></span></div></div>
-      <div class="hint" style="margin-top:10px">The well number is real. The dataset does not name the oil field, so the field number is our own example.</div>
     </div>
     <div class="card pad fix"><h3>What is it, and what should we do?</h3><div id="advice"></div></div>
   </div>
@@ -440,7 +437,7 @@ const kindsAt = i => D.guess[i].map((p, k) => ({ k: k + 1, p })).sort((a, b) => 
 const aboveFor = i => { let n = 0; while (n <= i && D.risk[i - n] > THR) n++; return n; };       // minutes in a row above the line
 const alarmStart = i => { while (i > 0 && D.alarm[i - 1]) i--; return i; };
 const lastAlarm = i => { while (i >= 0 && !D.alarm[i]) i--; return i; };                          // last minute with the alarm on
-let picked = null, seenAlarm = -1, fixedAlarm = -1, soundOn = false, audio = null, lastBeep = 0, adviceKey = '', level = 'ok';
+let picked = null, stepsOpen = false, seenAlarm = -1, fixedAlarm = -1, soundOn = false, audio = null, lastBeep = 0, adviceKey = '', level = 'ok';
 $('fWell').textContent = D.well; $('fField').textContent = D.field;
 $('ack').onclick = () => { const i = Math.floor(pos); if (level === 'check') fixedAlarm = lastAlarm(i); else seenAlarm = alarmStart(i); dirty = true; };
 const soundLabel = () => { $('sound').textContent = soundOn ? 'Sound is on' : 'Turn sound on'; $('sound').setAttribute('aria-pressed', soundOn); };
@@ -484,13 +481,16 @@ function drawDanger(i) {
   $('fZone').textContent = level === 'ok' ? 'None' : book.zone; $('fPart').textContent = level === 'ok' ? 'None' : book.part;
 
   // advice (only rebuilt when something changed, so it can be clicked while playing)
-  const key = level === 'ok' ? 'ok' : JSON.stringify([show, top.map(g => [g.k, Math.round(g.p * 100)])]);
+  const key = level === 'ok' ? 'ok' : JSON.stringify([show, top.map(g => g.k)]);
   if (key === adviceKey) return; adviceKey = key;
-  if (level === 'ok') { $('advice').innerHTML = '<div class="calm">Nothing to do right now.<br>When the risk goes above 50%, the likely problem and the first steps appear here.</div>'; return; }
-  $('advice').innerHTML = `<div class="hint">The model's best guesses (up to 3). Click one to see its place and its steps. ${D.trust}</div>` +
-    top.map(g => `<button class="guess${g.k === show ? ' on' : ''}" data-k="${g.k}"><span>${D.names[g.k]}</span><span>${Math.round(g.p * 100)}%</span><span class="tr"><i style="width:${g.p * 100}%"></i></span></button>`).join('') +
-    `<div class="best"><small>Suggested fix</small>${book.fix}</div><h4>First steps</h4><ol>${book.steps.map(s => `<li>${s}</li>`).join('')}</ol><div class="care"><b>Be careful:</b> ${book.care}</div>
-     <div class="hint" style="margin-top:10px">The model picks the problem. The fix and the steps come from a checklist we wrote. The operator and the site procedure always decide.</div>`;
+  if (level === 'ok') { $('advice').innerHTML = '<div class="calm">Nothing to do right now.<br>If something goes wrong, the fix appears here.</div>'; return; }
+  const others = top.filter(g => g.k !== show);
+  $('advice').innerHTML = `<div class="pname">${D.names[show]}</div>
+    <div class="best"><small>Suggested fix</small>${book.fix}</div><div class="care"><b>Be careful:</b> ${book.care}</div>
+    <details${stepsOpen ? ' open' : ''}><summary>Show the steps</summary><ol>${book.steps.map(s => `<li>${s}</li>`).join('')}</ol></details>` +
+    (others.length ? `<div class="also">Could also be: ${others.map(g => `<button class="guess" data-k="${g.k}">${D.names[g.k]}</button>`).join('')}</div>` : '') +
+    '<div class="hint" style="margin-top:12px">The operator always decides.</div>';
+  $('advice').querySelector('details').ontoggle = e => { stepsOpen = e.target.open; };
 }
 $('advice').addEventListener('click', e => { const b = e.target.closest('.guess'); if (b) { picked = +b.dataset.k; dirty = true; } });
 // make the frame exactly as tall as the page

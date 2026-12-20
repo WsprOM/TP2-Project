@@ -186,9 +186,6 @@ def guesses(r, group):
 def live_html(name, title, group, book, field):
     """Fill the animated live view (ui/live.html) with this recording's data."""
     r = recording(name, group)
-    d = results["diagnosis"]["new_wells" if group == "new" else "known_wells"]
-    trust = (f"This well is new to the model, so check every guess: the first one was right in only {d['first']:.0%} of our tests."
-             if group == "new" else f"On wells it knows, the first guess was right in {d['first']:.0%} of our tests ({d['first_per_type']:.0%} if every problem type counts the same).")
     clean = lambda s: [None if pd.isna(v) else round(float(v), 4) for v in s]
     data = {
         "subtitle": title,
@@ -196,7 +193,7 @@ def live_html(name, title, group, book, field):
         "risk": clean(r["risk"]), "alarm": r["alarm"].astype(bool).tolist(),
         "rule": r["rule_alarm"].astype(bool).tolist(), "well": f"Well {well_number(name)}", "field": field,
         "stage": r["stage"].astype(int).tolist(), "threshold": ALARM_RISK, "start": min(10, len(r) - 1),
-        "guess": guesses(r, group), "names": SIMPLE, "book": book, "trust": trust, "wait": ALARM_MINUTES,
+        "guess": guesses(r, group), "names": SIMPLE, "book": book, "wait": ALARM_MINUTES,
         "sensors": [{"name": n, "unit": u, "values": clean(r[f"{s} avg"])} for s, (n, u) in SENSORS.items()],
     }
     return (ROOT / "ui" / "live.html").read_text(encoding="utf-8").replace("__DATA__", json.dumps(data))
