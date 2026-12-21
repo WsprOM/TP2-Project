@@ -83,7 +83,7 @@ The 50% level was fixed in advance. Picking the best-looking level from this tab
 - **Live monitoring** – replays a hidden recording minute by minute: sensors, failure risk, alarm log.
   - **Which wells?** Switch between wells the model knows (default) and brand new wells (harder).
   - **Danger banner** – green, amber or a flashing red beacon, with an optional siren. "I have seen it" stops the flashing.
-    After the alarm stops, it stays amber until someone presses "Mark as fixed", because readings can calm down while the problem is still there.
+    It stays red until someone presses "Mark as fixed", because readings can calm down while the problem is still there.
   - **Where is it?** A drawing of the well with the field, well, zone and part to check. The well number is real; the field number is an example.
   - **What is it, and what should we do?** The model's best guesses, with a suggested fix and first steps for each. These are a checklist written for
     this project from general practice (`playbook.json`), not made by the model. A real platform must use its own procedures.

@@ -439,25 +439,29 @@ const alarmStart = i => { while (i > 0 && D.alarm[i - 1]) i--; return i; };
 const lastAlarm = i => { while (i >= 0 && !D.alarm[i]) i--; return i; };                          // last minute with the alarm on
 let picked = null, stepsOpen = false, seenAlarm = -1, fixedAlarm = -1, soundOn = false, audio = null, lastBeep = 0, adviceKey = '', level = 'ok';
 $('fWell').textContent = D.well; $('fField').textContent = D.field;
-$('ack').onclick = () => { const i = Math.floor(pos); if (level === 'check') fixedAlarm = lastAlarm(i); else seenAlarm = alarmStart(i); dirty = true; };
+$('ack').onclick = () => { const la = lastAlarm(Math.floor(pos)); if (seenAlarm === alarmStart(la)) fixedAlarm = la; else seenAlarm = alarmStart(la); dirty = true; };
 const soundLabel = () => { $('sound').textContent = soundOn ? 'Sound is on' : 'Turn sound on'; $('sound').setAttribute('aria-pressed', soundOn); };
 $('sound').onclick = () => { soundOn = !soundOn; if (soundOn) { audio = audio || new AudioContext(); audio.resume(); } soundLabel(); };
 soundLabel();
 function beep(ts) {                                   // two-tone siren while an alarm has not been seen
-  if (!soundOn || !playing || level !== 'alarm' || seenAlarm === alarmStart(Math.floor(pos)) || ts - lastBeep < 900) return;
+  if (!soundOn || !playing || (level !== 'alarm' && level !== 'check') || seenAlarm === alarmStart(lastAlarm(Math.floor(pos))) || ts - lastBeep < 900) return;
   lastBeep = ts;
   [[880, 0], [620, .3]].forEach(([f, d]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d;
     o.frequency.value = f; g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + .28); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .3); });
 }
 function drawDanger(i) {
-  // After an alarm stops, the banner stays on until someone marks it as fixed: the readings can calm down while the problem is still there
-  const la = lastAlarm(i), open = la >= 0 && la !== fixedAlarm;
+  // DANGER stays on until someone marks it as fixed: the readings can settle, and the model go quiet, while the problem is still there
+  // ('alarm' = the model's alarm is on now, 'check' = it has stopped but nobody has marked it as fixed)
+  const la = lastAlarm(i);
+  if (la < fixedAlarm) fixedAlarm = -1;               // the recording was moved back: start again
+  if (i < seenAlarm) seenAlarm = -1;
+  const open = la >= 0 && la !== fixedAlarm;
   level = D.alarm[i] ? 'alarm' : open ? 'check' : D.risk[i] > THR ? 'watch' : 'ok';
-  const seen = level === 'alarm' && seenAlarm === alarmStart(i);
-  $('danger').className = `danger ${level === 'check' ? 'watch' : level}${seen ? ' seen' : ''}`;
-  $('edge').className = 'edge' + (level === 'alarm' && !seen ? ' on' : '');
-  $('ack').style.display = level === 'check' || (level === 'alarm' && !seen) ? '' : 'none';
-  $('ack').textContent = level === 'check' ? 'Mark as fixed' : 'I have seen it';
+  const danger = level === 'alarm' || level === 'check', seen = danger && seenAlarm === alarmStart(la);
+  $('danger').className = `danger ${danger ? 'alarm' : level}${seen ? ' seen' : ''}`;
+  $('edge').className = 'edge' + (danger && !seen ? ' on' : '');
+  $('ack').style.display = level === 'check' || (danger && !seen) ? '' : 'none';
+  $('ack').textContent = seen ? 'Mark as fixed' : 'I have seen it';
   const top = kindsAt(level === 'check' ? la : i);
   if (level === 'ok' || (picked && !top.some(g => g.k === picked))) picked = null;
   const show = picked || top[0].k, book = D.book[show];
@@ -466,8 +470,8 @@ function drawDanger(i) {
     const m = i - alarmStart(i);
     $('dMore').textContent = `${D.book[top[0].k].zone}. Alarm on for ${m} min.${seen ? ' You have seen this alarm.' : ''}`;
   } else if (level === 'check') {
-    $('dBig').textContent = 'Still needs a check'; $('dWhat').textContent = `Check first: ${D.book[top[0].k].part}`;
-    $('dMore').textContent = `The alarm stopped ${i - la} min ago, but nobody has confirmed the fix.`;
+    $('dBig').textContent = 'DANGER'; $('dWhat').textContent = `Check first: ${D.book[top[0].k].part}`;
+    $('dMore').textContent = `${D.book[top[0].k].zone}. The readings settled ${i - la} min ago, but nobody has marked it as fixed.`;
   } else if (level === 'watch') {
     const left = Math.max(1, D.wait - aboveFor(i));
     $('dBig').textContent = 'Watch this well'; $('dWhat').textContent = 'The risk is above 50%.';
@@ -520,7 +524,7 @@ function render() {
   drawDanger(i);
   const status = $('status');
   if (D.alarm[i]) { status.className = 'status alarm'; $('statusText').textContent = 'Alarm! A problem may be starting'; }
-  else if (level === 'check') { status.className = 'status watch'; $('statusText').textContent = 'Not confirmed fixed yet'; }
+  else if (level === 'check') { status.className = 'status alarm'; $('statusText').textContent = 'Not marked as fixed yet'; }
   else if (risk > THR) { status.className = 'status watch'; $('statusText').textContent = 'Keep an eye on it'; }
   else { status.className = 'status normal'; $('statusText').textContent = 'All good'; }
 
